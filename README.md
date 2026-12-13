@@ -11,4 +11,4 @@ alone unless you pass `--greedy`.
 
 The cask follows stable releases only. A workflow in this repository checks
 for a new release every six hours, tests the updated cask and commits it.
-Betas are on Mailboat's own Beta update channel (Settings → Updates).
+Betas are on Mailboat's own Beta update channel (Settings → About).
