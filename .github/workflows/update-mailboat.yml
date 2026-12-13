@@ -1,0 +1,95 @@
+# Keeps Casks/mailboat.rb on Mailboat's latest stable release.
+#
+# Every six hours (or by hand) it asks GitHub for nwoolls/mailboat's latest
+# release, which never includes betas or drafts. When that is newer than the
+# cask, it takes the disk image's checksum from the release's SHA256SUMS,
+# updates the cask, checks it with brew style and brew audit, installs and
+# uninstalls it, and only then commits. Nothing in the Mailboat repository
+# writes here, so it holds no token for this repository.
+name: Update Mailboat
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-mailboat
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: macos-latest
+    permissions:
+      contents: write # to commit the updated cask to this repository
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The commit at the end pushes with this workflow's own token.
+          persist-credentials: true
+
+      - name: Compare the cask with the latest release
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current="$(sed -nE 's/^  version "([^"]+)"$/\1/p' Casks/mailboat.rb)"
+          tag="$(gh release view --repo nwoolls/mailboat --json tagName --jq .tagName)"
+          latest="${tag#v}"
+          if ! [[ "$latest" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Latest release '$tag' is not a stable version" >&2
+            exit 1
+          fi
+          echo "Cask: $current, latest release: $latest"
+          newest="$(printf '%s\n%s\n' "$current" "$latest" | sort -V | tail -n 1)"
+          if [ "$latest" = "$current" ] || [ "$newest" != "$latest" ]; then
+            echo "Nothing to update"
+            exit 0
+          fi
+          echo "version=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Update the cask
+        if: steps.check.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          dmg="Mailboat_${VERSION}_universal.dmg"
+          gh release download "v$VERSION" --repo nwoolls/mailboat --pattern SHA256SUMS --output SHA256SUMS
+          sha="$(awk -v f="$dmg" '$2 == f { print $1 }' SHA256SUMS)"
+          rm SHA256SUMS
+          if ! [[ "$sha" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "No checksum for $dmg in the release's SHA256SUMS" >&2
+            exit 1
+          fi
+          sed -i '' -E \
+            -e "s/^  version \"[^\"]+\"$/  version \"$VERSION\"/" \
+            -e "s/^  sha256 \"[0-9a-f]+\"$/  sha256 \"$sha\"/" \
+            Casks/mailboat.rb
+          git diff
+
+      - name: Check, install and uninstall the cask
+        if: steps.check.outputs.version
+        run: |
+          brew tap nwoolls/tap "$GITHUB_WORKSPACE"
+          # Newer Homebrew refuses casks from taps it hasn't been told to trust.
+          brew trust nwoolls/tap 2>/dev/null || true
+          brew style nwoolls/tap
+          brew audit --cask --strict --online nwoolls/tap/mailboat
+          appdir="$RUNNER_TEMP/apps"
+          mkdir -p "$appdir"
+          brew install --cask --appdir="$appdir" nwoolls/tap/mailboat
+          spctl --assess --type execute -vv "$appdir/Mailboat.app"
+          brew uninstall --cask nwoolls/tap/mailboat
+
+      - name: Commit the update
+        if: steps.check.outputs.version
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update Mailboat to $VERSION"
+          git push
