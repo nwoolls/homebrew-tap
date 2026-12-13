@@ -2,8 +2,7 @@ cask "mailboat" do
   version "0.5.0"
   sha256 "69b6a3ef5c3805d1919c863fef2bb8b72d99eb35899aba9d47a851e28a4eed49"
 
-  url "https://github.com/nwoolls/mailboat/releases/download/v#{version}/Mailboat_#{version}_universal.dmg",
-      verified: "github.com/nwoolls/mailboat/"
+  url "https://github.com/nwoolls/mailboat/releases/download/v#{version}/Mailboat_#{version}_universal.dmg"
   name "Mailboat"
   desc "Desktop client for Gmail"
   homepage "https://getmailboat.app/"
