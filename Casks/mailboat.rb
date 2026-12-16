@@ -1,6 +1,6 @@
 cask "mailboat" do
-  version "0.5.0"
-  sha256 "69b6a3ef5c3805d1919c863fef2bb8b72d99eb35899aba9d47a851e28a4eed49"
+  version "0.6.0"
+  sha256 "4caf4c9c197e6ecd0b3faf969487cda6055291b9cf87446dc8d2b1c124cdfab2"
 
   url "https://github.com/nwoolls/mailboat/releases/download/v#{version}/Mailboat_#{version}_universal.dmg"
   name "Mailboat"

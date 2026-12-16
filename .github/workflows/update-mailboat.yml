@@ -3,8 +3,8 @@
 # Every six hours (or by hand) it asks GitHub for nwoolls/mailboat's latest
 # release, which never includes betas or drafts. When that is newer than the
 # cask, it takes the disk image's checksum from the release's SHA256SUMS,
-# updates the cask, checks it with brew style and brew audit, installs and
-# uninstalls it, and only then commits. Nothing in the Mailboat repository
+# commits the updated cask, checks it with brew style and brew audit, installs
+# and uninstalls it, and only then pushes. Nothing in the Mailboat repository
 # writes here, so it holds no token for this repository.
 name: Update Mailboat
 
@@ -69,6 +69,12 @@ jobs:
             -e "s/^  sha256 \"[0-9a-f]+\"$/  sha256 \"$sha\"/" \
             Casks/mailboat.rb
           git diff
+          # brew tap below clones this repository, which only carries what is
+          # committed, so the update is committed here and pushed only once
+          # the checks pass.
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Update Mailboat to $VERSION"
 
       - name: Check, install and uninstall the cask
         if: steps.check.outputs.version
@@ -84,12 +90,6 @@ jobs:
           spctl --assess --type execute -vv "$appdir/Mailboat.app"
           brew uninstall --cask nwoolls/tap/mailboat
 
-      - name: Commit the update
+      - name: Push the update
         if: steps.check.outputs.version
-        env:
-          VERSION: ${{ steps.check.outputs.version }}
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Update Mailboat to $VERSION"
-          git push
+        run: git push
